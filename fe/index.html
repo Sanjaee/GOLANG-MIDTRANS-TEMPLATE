@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Go-Snap Store</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; background: #0f0f12; color: #e4e4e7; min-height: 100vh; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+    h1 { font-size: 1.75rem; margin-bottom: 1.5rem; color: #fafafa; }
+    h2 { font-size: 1.35rem; margin-bottom: 1rem; color: #fafafa; }
+
+    /* Nav */
+    .nav { background: #18181b; border-bottom: 1px solid #27272a; padding: 0.75rem 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+    .nav a { color: #a1a1aa; text-decoration: none; padding: 0.5rem 1rem; border-radius: 8px; }
+    .nav a:hover, .nav a.active { color: #fafafa; background: #27272a; }
+
+    /* Toko */
+    .products { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.25rem; }
+    .card { background: #18181b; border-radius: 12px; padding: 1.25rem; border: 1px solid #27272a; transition: border-color .2s; }
+    .card:hover { border-color: #3f3f46; }
+    .card h3 { margin: 0 0 .5rem; font-size: 1.1rem; }
+    .card p { margin: 0 0 1rem; font-size: .9rem; color: #a1a1aa; line-height: 1.4; }
+    .price { font-size: 1.25rem; font-weight: 600; color: #a78bfa; }
+    .qty { width: 60px; padding: 6px 8px; border-radius: 6px; border: 1px solid #3f3f46; background: #27272a; color: #e4e4e7; margin-right: 8px; }
+    .btn { padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; font-weight: 500; }
+    .btn-primary { background: #7c3aed; color: #fff; }
+    .btn-primary:hover { background: #6d28d9; }
+    .btn-secondary { background: #3f3f46; color: #e4e4e7; }
+    .btn-secondary:hover { background: #52525b; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-danger:hover { background: #b91c1c; }
+    .btn-sm { padding: 6px 12px; font-size: 0.875rem; }
+    .cart-bar { background: #18181b; border-top: 1px solid #27272a; padding: 1rem 0; margin-top: 2rem; }
+    .cart-bar .container { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+    .cart-total { font-size: 1.1rem; }
+    .cart-total span { color: #a78bfa; font-weight: 600; }
+    .error { color: #f87171; margin-top: .5rem; }
+    .success { color: #4ade80; margin-top: .5rem; }
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* CRUD Produk */
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; margin-bottom: 0.35rem; color: #a1a1aa; font-size: 0.9rem; }
+    .form-group input, .form-group textarea { width: 100%; max-width: 400px; padding: 8px 12px; border-radius: 8px; border: 1px solid #3f3f46; background: #27272a; color: #e4e4e7; }
+    .form-group textarea { min-height: 80px; resize: vertical; }
+    .product-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #27272a; }
+    th { color: #a1a1aa; font-weight: 500; font-size: 0.85rem; }
+    tr:hover td { background: #18181b; }
+
+    /* History */
+    .history-card { background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+    .history-card h3 { margin: 0 0 0.5rem; font-size: 1rem; color: #fafafa; }
+    .history-meta { font-size: 0.85rem; color: #71717a; margin-bottom: 0.75rem; }
+    .history-items { font-size: 0.9rem; color: #a1a1aa; margin-top: 0.5rem; }
+    .history-items li { margin: 0.25rem 0; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .badge-settlement, .badge-capture { background: #d1fae5; color: #065f46; }
+    .badge-expire, .badge-cancel { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="#" class="nav-link active" data-page="toko">🛒 Toko</a>
+    <a href="#" class="nav-link" data-page="produk">📦 Kelola Produk</a>
+    <a href="#" class="nav-link" data-page="riwayat">📋 Riwayat</a>
+  </nav>
+
+  <!-- Halaman Toko -->
+  <div id="page-toko" class="page active">
+    <div class="container">
+      <h1>Go-Snap Store</h1>
+      <div class="products" id="products"></div>
+      <div class="cart-bar">
+        <div class="container">
+          <div class="cart-total">Total: <span id="total">Rp 0</span></div>
+          <button class="btn btn-primary" id="btn-checkout" disabled>Checkout dengan Midtrans Snap</button>
+        </div>
+      </div>
+      <p id="msg" class="error"></p>
+    </div>
+  </div>
+
+  <!-- Halaman CRUD Produk -->
+  <div id="page-produk" class="page">
+    <div class="container">
+      <h1>Kelola Produk</h1>
+      <div style="max-width: 480px; margin-bottom: 2rem;">
+        <h2 id="form-title">Tambah Produk</h2>
+        <form id="form-product">
+          <input type="hidden" id="product-id" value="">
+          <div class="form-group">
+            <label>Nama</label>
+            <input type="text" id="product-name" required placeholder="Nama produk">
+          </div>
+          <div class="form-group">
+            <label>Harga (Rp)</label>
+            <input type="number" id="product-price" required min="0" placeholder="0">
+          </div>
+          <div class="form-group">
+            <label>Deskripsi</label>
+            <textarea id="product-desc" placeholder="Deskripsi produk"></textarea>
+          </div>
+          <div class="form-group">
+            <label>URL Gambar (opsional)</label>
+            <input type="text" id="product-image" placeholder="https://...">
+          </div>
+          <div style="display: flex; gap: 0.5rem;">
+            <button type="submit" class="btn btn-primary" id="btn-submit-product">Simpan</button>
+            <button type="button" class="btn btn-secondary" id="btn-cancel-edit" style="display:none;">Batal</button>
+          </div>
+        </form>
+        <p id="product-msg" class="error"></p>
+      </div>
+      <h2>Daftar Produk</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Nama</th><th>Harga</th><th>Deskripsi</th><th>Aksi</th></tr>
+          </thead>
+          <tbody id="product-list"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Halaman Riwayat -->
+  <div id="page-riwayat" class="page">
+    <div class="container">
+      <h1>Riwayat Order</h1>
+      <div id="history-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = window.API_BASE != null ? window.API_BASE : '';
+    let cart = {};
+    let clientKey = '';
+
+    // --- Navigasi ---
+    document.querySelectorAll('.nav-link').forEach(function(link) {
+      link.addEventListener('click', function(e) {
+        e.preventDefault();
+        var page = this.dataset.page;
+        document.querySelectorAll('.nav-link').forEach(function(l) { l.classList.remove('active'); });
+        document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
+        this.classList.add('active');
+        document.getElementById('page-' + page).classList.add('active');
+        if (page === 'produk') loadProductList();
+        if (page === 'riwayat') loadHistory();
+      });
+    });
+
+    function escapeHtml(s) {
+      if (s == null) return '';
+      var div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+    function formatRp(n) {
+      return 'Rp ' + Number(n).toLocaleString('id-ID');
+    }
+
+    // --- Toko ---
+    async function loadConfigAndSnap() {
+      var r = await fetch(API_BASE + '/api/config');
+      var d = await r.json();
+      clientKey = d.client_key || '';
+      await new Promise(function(resolve, reject) {
+        var s = document.createElement('script');
+        s.src = 'https://app.sandbox.midtrans.com/snap/snap.js';
+        s.setAttribute('data-client-key', clientKey);
+        s.onload = resolve;
+        s.onerror = function() { reject(new Error('Snap script gagal load')); };
+        document.body.appendChild(s);
+      });
+    }
+
+    async function loadProducts() {
+      var r = await fetch(API_BASE + '/api/products');
+      var list = await r.json();
+      var el = document.getElementById('products');
+      el.innerHTML = list.map(function(p) {
+        return '<div class="card" data-id="' + escapeHtml(p.id) + '">' +
+          '<h3>' + escapeHtml(p.name) + '</h3>' +
+          '<p>' + escapeHtml(p.description || '') + '</p>' +
+          '<div class="price">' + formatRp(p.price) + '</div>' +
+          '<div style="margin-top:12px">' +
+          '<input type="number" class="qty" min="0" value="0" data-id="' + escapeHtml(p.id) + '">' +
+          '<button class="btn btn-primary add-cart" data-id="' + escapeHtml(p.id) + '">Tambah</button></div></div>';
+      }).join('');
+      el.querySelectorAll('.add-cart').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var card = btn.closest('.card');
+          var qty = parseInt(card.querySelector('.qty').value, 10) || 0;
+          if (qty <= 0) return;
+          var id = btn.dataset.id;
+          cart[id] = (cart[id] || 0) + qty;
+          card.querySelector('.qty').value = 0;
+          updateTotal();
+        });
+      });
+    }
+
+    function getTotal() {
+      return Object.keys(cart).reduce(function(sum, id) {
+        var card = document.querySelector('.card[data-id="' + id + '"]');
+        if (!card) return sum;
+        var priceEl = card.querySelector('.price');
+        var price = parseInt(priceEl.textContent.replace(/\D/g, ''), 10) || 0;
+        return sum + price * cart[id];
+      }, 0);
+    }
+    function updateTotal() {
+      var total = getTotal();
+      document.getElementById('total').textContent = formatRp(total);
+      document.getElementById('btn-checkout').disabled = total <= 0;
+    }
+
+    document.getElementById('btn-checkout').addEventListener('click', async function() {
+      var msg = document.getElementById('msg');
+      msg.textContent = '';
+      var items = Object.keys(cart).filter(function(id) { return cart[id] > 0; }).map(function(id) {
+        return { product_id: id, quantity: cart[id] };
+      });
+      if (items.length === 0) { msg.textContent = 'Keranjang kosong.'; msg.className = 'error'; return; }
+      try {
+        var r = await fetch(API_BASE + '/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: items })
+        });
+        var data = await r.json();
+        if (!r.ok) throw new Error(data.error || data.message || r.statusText);
+        window.snap.pay(data.snap_token, {
+          onSuccess: function() { msg.textContent = 'Pembayaran berhasil!'; msg.className = 'success'; cart = {}; updateTotal(); },
+          onPending: function() { msg.textContent = 'Menunggu pembayaran...'; msg.className = 'success'; },
+          onError: function(e) { msg.textContent = 'Error: ' + (e || 'Unknown'); msg.className = 'error'; }
+        });
+      } catch (e) {
+        msg.textContent = e.message || 'Gagal membuat order';
+        msg.className = 'error';
+      }
+    });
+
+    // --- CRUD Produk ---
+    async function loadProductList() {
+      var r = await fetch(API_BASE + '/api/products');
+      var list = await r.json();
+      var tbody = document.getElementById('product-list');
+      tbody.innerHTML = list.map(function(p) {
+        return '<tr>' +
+          '<td>' + escapeHtml(p.name) + '</td>' +
+          '<td>' + formatRp(p.price) + '</td>' +
+          '<td>' + escapeHtml((p.description || '').slice(0, 50)) + (p.description && p.description.length > 50 ? '...' : '') + '</td>' +
+          '<td><div class="product-actions">' +
+          '<button class="btn btn-secondary btn-sm btn-edit" data-id="' + escapeHtml(p.id) + '">Edit</button>' +
+          '<button class="btn btn-danger btn-sm btn-delete" data-id="' + escapeHtml(p.id) + '">Hapus</button></div></td></tr>';
+      }).join('');
+      tbody.querySelectorAll('.btn-edit').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var id = btn.dataset.id;
+          fetch(API_BASE + '/api/products/' + id).then(function(res) { return res.json(); }).then(function(p) {
+            document.getElementById('product-id').value = p.id;
+            document.getElementById('product-name').value = p.name;
+            document.getElementById('product-price').value = p.price;
+            document.getElementById('product-desc').value = p.description || '';
+            document.getElementById('product-image').value = p.image_url || '';
+            document.getElementById('form-title').textContent = 'Edit Produk';
+            document.getElementById('btn-cancel-edit').style.display = 'inline-block';
+            document.getElementById('product-msg').textContent = '';
+          });
+        });
+      });
+      tbody.querySelectorAll('.btn-delete').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          if (!confirm('Hapus produk ini?')) return;
+          var id = btn.dataset.id;
+          fetch(API_BASE + '/api/products/' + id, { method: 'DELETE' }).then(function(res) {
+            if (res.ok) loadProductList();
+            else res.json().then(function(d) { document.getElementById('product-msg').textContent = d.error || 'Gagal hapus'; document.getElementById('product-msg').className = 'error'; });
+          });
+        });
+      });
+    }
+
+    document.getElementById('form-product').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      var msgEl = document.getElementById('product-msg');
+      var id = document.getElementById('product-id').value;
+      var payload = {
+        name: document.getElementById('product-name').value.trim(),
+        price: parseInt(document.getElementById('product-price').value, 10) || 0,
+        description: document.getElementById('product-desc').value,
+        image_url: document.getElementById('product-image').value
+      };
+      if (!payload.name) { msgEl.textContent = 'Nama wajib diisi'; msgEl.className = 'error'; return; }
+      var url = API_BASE + '/api/products';
+      var method = 'POST';
+      if (id) { url += '/' + id; method = 'PUT'; }
+      try {
+        var r = await fetch(url, {
+          method: method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        var data = await r.json();
+        if (!r.ok) throw new Error(data.error || r.statusText);
+        msgEl.textContent = id ? 'Produk diperbarui.' : 'Produk ditambahkan.';
+        msgEl.className = 'success';
+        document.getElementById('product-id').value = '';
+        document.getElementById('form-title').textContent = 'Tambah Produk';
+        document.getElementById('btn-cancel-edit').style.display = 'none';
+        this.reset();
+        loadProductList();
+      } catch (err) {
+        msgEl.textContent = err.message;
+        msgEl.className = 'error';
+      }
+    });
+
+    document.getElementById('btn-cancel-edit').addEventListener('click', function() {
+      document.getElementById('product-id').value = '';
+      document.getElementById('form-title').textContent = 'Tambah Produk';
+      this.style.display = 'none';
+      document.getElementById('form-product').reset();
+      document.getElementById('product-msg').textContent = '';
+    });
+
+    // --- Riwayat ---
+    function statusBadge(s) {
+      if (!s) return '';
+      var c = 'badge-pending';
+      if (s === 'settlement' || s === 'capture') c = 'badge-settlement';
+      else if (s === 'expire' || s === 'cancel' || s === 'deny') c = 'badge-expire';
+      return '<span class="badge ' + c + '">' + escapeHtml(s) + '</span>';
+    }
+
+    async function loadHistory() {
+      var r = await fetch(API_BASE + '/api/orders/history');
+      var list = await r.json();
+      var el = document.getElementById('history-list');
+      if (!list || list.length === 0) {
+        el.innerHTML = '<p style="color:#71717a">Belum ada riwayat order.</p>';
+        return;
+      }
+      el.innerHTML = list.map(function(o) {
+        var itemsHtml = (o.items || []).map(function(it) {
+          return '<li>' + escapeHtml(it.product_name) + ' x ' + it.quantity + ' = ' + formatRp(it.subtotal || it.price * it.quantity) + '</li>';
+        }).join('');
+        var pay = o.payment ? ' | ' + (o.payment.payment_type || '-') + ' ' + statusBadge(o.payment.status) : '';
+        return '<div class="history-card">' +
+          '<h3>' + escapeHtml(o.order_id) + '</h3>' +
+          '<div class="history-meta">' + escapeHtml(o.created_at) + ' | Total ' + formatRp(o.gross_amount) + ' | Order ' + statusBadge(o.status) + pay + '</div>' +
+          '<ul class="history-items">' + itemsHtml + '</ul></div>';
+      }).join('');
+    }
+
+    // --- Init ---
+    (async function() {
+      await loadConfigAndSnap();
+      await loadProducts();
+    })();
+  </script>
+</body>
+</html>

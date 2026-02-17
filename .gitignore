@@ -1,0 +1,17 @@
+# Environment (jangan commit kunci API)
+.env
+.env.local
+.env.*.local
+
+# Binary
+*.exe
+go-snap
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Go
+vendor/
