@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kelola Produk – Go-Snap Store</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; background: #0f0f12; color: #e4e4e7; min-height: 100vh; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+    h1 { font-size: 1.75rem; margin-bottom: 1.5rem; color: #fafafa; }
+    h2 { font-size: 1.35rem; margin-bottom: 1rem; color: #fafafa; }
+    .nav { background: #18181b; border-bottom: 1px solid #27272a; padding: 0.75rem 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+    .nav a { color: #a1a1aa; text-decoration: none; padding: 0.5rem 1rem; border-radius: 8px; }
+    .nav a:hover { color: #fafafa; background: #27272a; }
+    .nav a.active { color: #fafafa; background: #27272a; }
+    .btn { padding: 8px 16px; border-radius: 8px; border: none; cursor: pointer; font-weight: 500; }
+    .btn-primary { background: #7c3aed; color: #fff; }
+    .btn-secondary { background: #3f3f46; color: #e4e4e7; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-sm { padding: 6px 12px; font-size: 0.875rem; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; margin-bottom: 0.35rem; color: #a1a1aa; font-size: 0.9rem; }
+    .form-group input, .form-group textarea { width: 100%; max-width: 400px; padding: 8px 12px; border-radius: 8px; border: 1px solid #3f3f46; background: #27272a; color: #e4e4e7; }
+    .form-group textarea { min-height: 80px; resize: vertical; }
+    .product-actions { display: flex; gap: 0.5rem; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #27272a; }
+    th { color: #a1a1aa; font-weight: 500; font-size: 0.85rem; }
+    tr:hover td { background: #18181b; }
+    .error { color: #f87171; margin-top: .5rem; }
+    .success { color: #4ade80; margin-top: .5rem; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html">Toko</a>
+    <a href="products.html" class="active">Kelola Produk</a>
+    <a href="history.html">Riwayat</a>
+  </nav>
+  <div class="container">
+    <h1>Kelola Produk</h1>
+    <div style="max-width: 480px; margin-bottom: 2rem;">
+      <h2 id="form-title">Tambah Produk</h2>
+      <form id="form-product">
+        <input type="hidden" id="product-id" value="">
+        <div class="form-group">
+          <label>Nama</label>
+          <input type="text" id="product-name" required placeholder="Nama produk">
+        </div>
+        <div class="form-group">
+          <label>Harga (Rp)</label>
+          <input type="number" id="product-price" required min="0" placeholder="0">
+        </div>
+        <div class="form-group">
+          <label>Deskripsi</label>
+          <textarea id="product-desc" placeholder="Deskripsi produk"></textarea>
+        </div>
+        <div class="form-group">
+          <label>URL Gambar (opsional)</label>
+          <input type="text" id="product-image" placeholder="https://...">
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+          <button type="submit" class="btn btn-primary">Simpan</button>
+          <button type="button" class="btn btn-secondary" id="btn-cancel-edit" style="display:none;">Batal</button>
+        </div>
+      </form>
+      <p id="product-msg" class="error"></p>
+    </div>
+    <h2>Daftar Produk</h2>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>Nama</th><th>Harga</th><th>Deskripsi</th><th>Aksi</th></tr>
+        </thead>
+        <tbody id="product-list"></tbody>
+      </table>
+    </div>
+  </div>
+  <script>
+    var API_BASE = window.API_BASE != null ? window.API_BASE : '';
+    function escapeHtml(s) { if (s == null) return ''; var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+    function formatRp(n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); }
+    function loadProductList() {
+      fetch(API_BASE + '/api/products').then(function(r) { return r.json(); }).then(function(list) {
+        var tbody = document.getElementById('product-list');
+        tbody.innerHTML = list.map(function(p) {
+          return '<tr><td>' + escapeHtml(p.name) + '</td><td>' + formatRp(p.price) + '</td><td>' +
+            escapeHtml((p.description || '').slice(0, 50)) + (p.description && p.description.length > 50 ? '...' : '') + '</td><td>' +
+            '<button class="btn btn-secondary btn-sm btn-edit" data-id="' + escapeHtml(p.id) + '">Edit</button> ' +
+            '<button class="btn btn-danger btn-sm btn-delete" data-id="' + escapeHtml(p.id) + '">Hapus</button></td></tr>';
+        }).join('');
+        tbody.querySelectorAll('.btn-edit').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            fetch(API_BASE + '/api/products/' + btn.dataset.id).then(function(res) { return res.json(); }).then(function(p) {
+              document.getElementById('product-id').value = p.id;
+              document.getElementById('product-name').value = p.name;
+              document.getElementById('product-price').value = p.price;
+              document.getElementById('product-desc').value = p.description || '';
+              document.getElementById('product-image').value = p.image_url || '';
+              document.getElementById('form-title').textContent = 'Edit Produk';
+              document.getElementById('btn-cancel-edit').style.display = 'inline-block';
+              document.getElementById('product-msg').textContent = '';
+            });
+          });
+        });
+        tbody.querySelectorAll('.btn-delete').forEach(function(btn) {
+          btn.addEventListener('click', function() {
+            if (!confirm('Hapus produk ini?')) return;
+            fetch(API_BASE + '/api/products/' + btn.dataset.id, { method: 'DELETE' }).then(function(res) {
+              if (res.ok) loadProductList();
+              else res.json().then(function(d) { document.getElementById('product-msg').textContent = d.error || 'Gagal hapus'; document.getElementById('product-msg').className = 'error'; });
+            });
+          });
+        });
+      });
+    }
+    document.getElementById('form-product').addEventListener('submit', function(e) {
+      e.preventDefault();
+      var msgEl = document.getElementById('product-msg');
+      var id = document.getElementById('product-id').value;
+      var payload = { name: document.getElementById('product-name').value.trim(), price: parseInt(document.getElementById('product-price').value, 10) || 0, description: document.getElementById('product-desc').value, image_url: document.getElementById('product-image').value };
+      if (!payload.name) { msgEl.textContent = 'Nama wajib diisi'; msgEl.className = 'error'; return; }
+      var url = API_BASE + '/api/products', method = 'POST';
+      if (id) { url += '/' + id; method = 'PUT'; }
+      fetch(url, { method: method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+        .then(function(r) { return r.json().then(function(data) { return { ok: r.ok, data: data }; }); })
+        .then(function(x) {
+          if (x.ok) {
+            msgEl.textContent = id ? 'Produk diperbarui.' : 'Produk ditambahkan.'; msgEl.className = 'success';
+            document.getElementById('product-id').value = ''; document.getElementById('form-title').textContent = 'Tambah Produk';
+            document.getElementById('btn-cancel-edit').style.display = 'none'; document.getElementById('form-product').reset();
+            loadProductList();
+          } else { msgEl.textContent = x.data.error || 'Gagal simpan'; msgEl.className = 'error'; }
+        });
+    });
+    document.getElementById('btn-cancel-edit').addEventListener('click', function() {
+      document.getElementById('product-id').value = ''; document.getElementById('form-title').textContent = 'Tambah Produk';
+      this.style.display = 'none'; document.getElementById('form-product').reset(); document.getElementById('product-msg').textContent = '';
+    });
+    loadProductList();
+  </script>
+</body>
+</html>

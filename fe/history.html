@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Riwayat Order – Go-Snap Store</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; margin: 0; background: #0f0f12; color: #e4e4e7; min-height: 100vh; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 1.5rem; }
+    h1 { font-size: 1.75rem; margin-bottom: 1.5rem; color: #fafafa; }
+    .nav { background: #18181b; border-bottom: 1px solid #27272a; padding: 0.75rem 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap; }
+    .nav a { color: #a1a1aa; text-decoration: none; padding: 0.5rem 1rem; border-radius: 8px; }
+    .nav a:hover { color: #fafafa; background: #27272a; }
+    .nav a.active { color: #fafafa; background: #27272a; }
+    .history-card { background: #18181b; border: 1px solid #27272a; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+    .history-card h3 { margin: 0 0 0.5rem; font-size: 1rem; color: #fafafa; }
+    .history-meta { font-size: 0.85rem; color: #71717a; margin-bottom: 0.75rem; }
+    .history-items { font-size: 0.9rem; color: #a1a1aa; margin-top: 0.5rem; }
+    .history-items li { margin: 0.25rem 0; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 0.8rem; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .badge-settlement, .badge-capture { background: #d1fae5; color: #065f46; }
+    .badge-expire, .badge-cancel { background: #fee2e2; color: #991b1b; }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="index.html">Toko</a>
+    <a href="products.html">Kelola Produk</a>
+    <a href="history.html" class="active">Riwayat</a>
+  </nav>
+  <div class="container">
+    <h1>Riwayat Order</h1>
+    <div id="history-list"></div>
+  </div>
+  <script>
+    var API_BASE = window.API_BASE != null ? window.API_BASE : '';
+    function escapeHtml(s) {
+      if (s == null) return '';
+      var div = document.createElement('div');
+      div.textContent = s;
+      return div.innerHTML;
+    }
+    function formatRp(n) { return 'Rp ' + Number(n).toLocaleString('id-ID'); }
+    function statusBadge(s) {
+      if (!s) return '';
+      var c = 'badge-pending';
+      if (s === 'settlement' || s === 'capture') c = 'badge-settlement';
+      else if (s === 'expire' || s === 'cancel' || s === 'deny') c = 'badge-expire';
+      return '<span class="badge ' + c + '">' + escapeHtml(s) + '</span>';
+    }
+    function loadHistory() {
+      fetch(API_BASE + '/api/orders/history')
+        .then(function(r) { return r.json(); })
+        .then(function(list) {
+          var el = document.getElementById('history-list');
+          if (!list || list.length === 0) {
+            el.innerHTML = '<p style="color:#71717a">Belum ada riwayat order.</p>';
+            return;
+          }
+          el.innerHTML = list.map(function(o) {
+            var itemsHtml = (o.items || []).map(function(it) {
+              return '<li>' + escapeHtml(it.product_name) + ' x ' + it.quantity + ' = ' + formatRp(it.subtotal || it.price * it.quantity) + '</li>';
+            }).join('');
+            var pay = o.payment ? ' | ' + (o.payment.payment_type || '-') + ' ' + statusBadge(o.payment.status) : '';
+            return '<div class="history-card">' +
+              '<h3>' + escapeHtml(o.order_id) + '</h3>' +
+              '<div class="history-meta">' + escapeHtml(o.created_at) + ' | Total ' + formatRp(o.gross_amount) + ' | Order ' + statusBadge(o.status) + pay + '</div>' +
+              '<ul class="history-items">' + itemsHtml + '</ul></div>';
+          }).join('');
+        });
+    }
+    loadHistory();
+  </script>
+</body>
+</html>
